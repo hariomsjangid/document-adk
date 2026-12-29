@@ -1,0 +1,59 @@
+# Local development only: do not expose these unauthenticated data services.
+services:
+  api:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    env_file: .env
+    environment: &appenv
+      ENVIRONMENT: local
+      AUTH_MODE: dev
+      DATABASE_URL: postgresql+psycopg://documents:local-only@postgres/documents
+      ADK_DATABASE_URL: postgresql+psycopg://documents:local-only@postgres/agent_sessions
+      OBJECT_DIR: /app/data/objects
+      ELASTICSEARCH_URL: http://elasticsearch:9200
+      CLICKHOUSE_URL: http://clickhouse:8123
+      REDIS_URL: redis://redis:6379/0
+    volumes: ["objects:/app/data"]
+    depends_on:
+      postgres: {condition: service_healthy}
+  worker:
+    build: .
+    command: ["python", "-m", "doc_platform.worker"]
+    env_file: .env
+    environment: *appenv
+    volumes: ["objects:/app/data"]
+    depends_on:
+      postgres: {condition: service_healthy}
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: documents
+      POSTGRES_PASSWORD: local-only
+      POSTGRES_DB: documents
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U documents -d documents"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.0
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes: ["esdata:/usr/share/elasticsearch/data"]
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    environment:
+      CLICKHOUSE_SKIP_USER_SETUP: "1"
+    volumes: ["chdata:/var/lib/clickhouse"]
+  redis:
+    image: redis:7.4-alpine
+volumes:
+  pgdata:
+  esdata:
+  chdata:
+  objects:

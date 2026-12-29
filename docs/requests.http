@@ -1,0 +1,63 @@
+@base = http://127.0.0.1:8000
+@token = dev-alice
+@document = REPLACE_WITH_DOCUMENT_ID
+@approval = REPLACE_WITH_APPROVAL_ID
+
+### 1 Create session
+POST {{base}}/v1/documents/upload-sessions
+Authorization: Bearer {{token}}
+Idempotency-Key: example-upload-1
+Content-Type: application/json
+
+{"title":"Supplier contract"}
+
+### 2 Upload bytes (not JSON)
+PUT {{base}}/v1/documents/{{document}}/content
+Authorization: Bearer {{token}}
+Content-Type: text/plain
+
+This supplier contract requires thirty days notice before termination.
+
+### 3 Complete
+POST {{base}}/v1/documents/{{document}}/complete
+Authorization: Bearer {{token}}
+
+### 4 Read
+GET {{base}}/v1/documents/{{document}}
+Authorization: Bearer {{token}}
+
+### 5 Search
+POST {{base}}/v1/search
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"query":"termination"}
+
+### 6 Replace grants, using current revision
+PUT {{base}}/v1/documents/{{document}}/permissions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"groups":["legal"],"revision":2}
+
+### 7 Agent search (model key required)
+POST {{base}}/v1/agent/runs
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"message":"Find supplier termination terms and cite the documents."}
+
+### 8 Agent analytics
+POST {{base}}/v1/agent/runs
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"message":"Summarize document activity over the past 7 days."}
+
+### 9 Propose deletion (does not delete)
+POST {{base}}/v1/documents/{{document}}/delete-proposals
+Authorization: Bearer {{token}}
+
+### 10 Explicit human confirmation, AFTER reviewing resource and revision
+POST {{base}}/v1/approvals/{{approval}}/confirm
+Authorization: Bearer {{token}}
